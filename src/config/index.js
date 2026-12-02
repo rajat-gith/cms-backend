@@ -31,6 +31,12 @@ module.exports = {
 	},
 	frontendDevUrl: process.env.FRONTEND_DEV_URL || "",
 	frontendDeployedUrl: process.env.FRONTEND_DEPLOYED_URL || "",
+	// Extra origins allowed by CORS (comma-separated), e.g. sites that consume
+	// the /public API: CORS_ALLOWED_ORIGINS=https://my-portfolio.com,http://localhost:5174
+	extraAllowedOrigins: (process.env.CORS_ALLOWED_ORIGINS || "")
+		.split(",")
+		.map((o) => o.trim())
+		.filter(Boolean),
 	aiCopilot: {
 		baseUrl: process.env.AI_COPILOT_BASE_URL || "http://localhost:8000",
 		syncCooldownMs: parseInt(

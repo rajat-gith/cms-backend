@@ -21,7 +21,11 @@ const app = express();
 
 app.use(express.json());
 
-const allowedOrigins = [config.frontendDevUrl, config.frontendDeployedUrl];
+const allowedOrigins = [
+	config.frontendDevUrl,
+	config.frontendDeployedUrl,
+	...config.extraAllowedOrigins,
+].filter(Boolean);
 
 app.use(
 	cors({
