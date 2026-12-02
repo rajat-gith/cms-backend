@@ -8,12 +8,13 @@ const KEY_PREFIX = "rateLimit:public:";
 
 /**
  * Fixed-window rate limiter for public, bot-exposed endpoints.
- * Keys by API key when present (authenticated caller identity),
- * otherwise falls back to client IP so anonymous callers are still capped.
+ * Runs after apiKeyAuth, so it keys by the authenticated API key
+ * (`api_key` on the credential record). Falls back to client IP only if no
+ * credential is attached, so anything reaching it unauthenticated is capped.
  * Fails open on Redis errors so an outage doesn't take down the public API.
  */
 async function publicRateLimit(req, res, next) {
-	const identity = req.apiCredential?.apiKey || req.query.apiKey || req.ip;
+	const identity = req.apiCredential?.api_key || req.ip;
 	const key = `${KEY_PREFIX}${identity}`;
 
 	try {
