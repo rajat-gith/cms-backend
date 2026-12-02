@@ -1,16 +1,17 @@
 const EducationService = require("./education.service");
+const logger = require("../../utils/logger");
 
 class EducationController {
 	static async addEducation(req, res) {
 		try {
 			const data = { ...req.body, userId: req.user._id };
-			console.log(data);
 			const edu = await EducationService.createEducation(data);
 			res.status(201).json({
 				message: "Education added",
 				data: edu,
 			});
 		} catch (err) {
+			logger.error("Education", "Error creating education", err);
 			res.status(500).json({
 				message: "Failed to create education",
 				error: err.message,
@@ -25,6 +26,7 @@ class EducationController {
 			);
 			res.status(200).json({ data: eduList });
 		} catch (err) {
+			logger.error("Education", "Error fetching education", err);
 			res.status(500).json({
 				message: "Failed to get education",
 				error: err.message,
@@ -45,6 +47,7 @@ class EducationController {
 					.json({ message: "Education not found or not authorized" });
 			res.status(200).json(edu);
 		} catch (err) {
+			logger.error("Education", "Error updating education", err);
 			res.status(500).json({
 				message: "Failed to update education",
 				error: err.message,
@@ -56,8 +59,9 @@ class EducationController {
 			await EducationService.deleteEducation(req.params._id);
 			res.json({ message: "Deleted successfully" });
 		} catch (err) {
+			logger.error("Education", "Error deleting education", err);
 			res.status(500).json({
-				message: "Failed to delete certification",
+				message: "Failed to delete education",
 				error: err.message,
 			});
 		}

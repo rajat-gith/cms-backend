@@ -153,11 +153,6 @@ const ExtraService = {
 			const table = getTable(type);
 			const query = extraQueries._getAllFromTableByUser(table);
 			const result = await client.query(query, [userId]);
-			console.log(
-				`Executing query: ${query} with userId: ${userId}, ${JSON.stringify(
-					result
-				)}`
-			);
 			return result.rows;
 		} finally {
 			client.release();

@@ -1,4 +1,5 @@
 const ExperienceService = require("./experience.service");
+const logger = require("../../utils/logger");
 
 const ExperienceController = {
 	async addExperience(req, res) {
@@ -10,7 +11,7 @@ const ExperienceController = {
 				data: result,
 			});
 		} catch (error) {
-			console.error("Error creating experience:", error);
+			logger.error("Experience", "Error creating experience", error);
 			res.status(500).json({
 				message: "Failed to create experience",
 				error: error.message,
@@ -25,7 +26,7 @@ const ExperienceController = {
 			);
 			res.status(200).json(experiences);
 		} catch (error) {
-			console.error("Error fetching experiences:", error);
+			logger.error("Experience", "Error fetching experiences", error);
 			res.status(500).json({
 				message: "Failed to retrieve experiences",
 				error: error.message,
@@ -42,7 +43,7 @@ const ExperienceController = {
 			);
 			res.status(200).json(updated);
 		} catch (error) {
-			console.error("Error updating experience:", error);
+			logger.error("Experience", "Error updating experience", error);
 			if (error.message === "Experience not found") {
 				return res.status(404).json({
 					message: "Experience not found",
@@ -62,7 +63,7 @@ const ExperienceController = {
 			await ExperienceService.deleteExperience(_id);
 			res.status(204).send();
 		} catch (error) {
-			console.error("Error deleting experience:", error);
+			logger.error("Experience", "Error deleting experience", error);
 			if (error.message === "Experience not found") {
 				return res.status(404).json({
 					message: "Experience not found",

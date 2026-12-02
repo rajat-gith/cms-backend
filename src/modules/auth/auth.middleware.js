@@ -2,6 +2,7 @@ const jwt = require("jsonwebtoken");
 const config = require("../../config");
 const { z } = require("zod");
 const UserService = require("../user/user.service");
+const logger = require("../../utils/logger");
 
 const authSchema = z.object({
 	email: z.string().email(),
@@ -30,7 +31,7 @@ const validateAuthenticationToken = async (req, res, next) => {
 		req.user = user;
 		next();
 	} catch (err) {
-		console.error("JWT Verification Error:", err.message);
+		logger.warn("Auth", `JWT verification failed: ${err.message}`);
 		return res.status(403).json({ message: "Invalid or expired token." });
 	}
 };

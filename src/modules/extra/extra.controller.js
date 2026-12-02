@@ -1,4 +1,5 @@
 const ExtraService = require("./extra.service");
+const logger = require("../../utils/logger");
 
 const ExtraController = {
 	async create(req, res) {
@@ -6,13 +7,12 @@ const ExtraController = {
 			const userId = req.user._id;
 			const type = req.params.type;
 			const result = await ExtraService.create(type, userId, req.body);
-			console.log(result)
 			res.status(201).json({
 				message: `${type} added successfully`,
 				data: result,
 			});
 		} catch (err) {
-			console.error("Error creating extra:", err);
+			logger.error("Extra", "Error creating extra", err);
 			res.status(400).json({
 				error: err.message || "Failed to create record",
 			});
@@ -29,7 +29,7 @@ const ExtraController = {
 				count: result.length,
 			});
 		} catch (err) {
-			console.error("Error fetching extras:", err);
+			logger.error("Extra", "Error fetching extras", err);
 			res.status(400).json({
 				error: err.message || "Failed to fetch records",
 			});
@@ -52,7 +52,7 @@ const ExtraController = {
 				data: result,
 			});
 		} catch (err) {
-			console.error("Error updating extra:", err);
+			logger.error("Extra", "Error updating extra", err);
 			res.status(400).json({
 				error: err.message || "Failed to update record",
 			});
@@ -70,7 +70,7 @@ const ExtraController = {
 				data: result,
 			});
 		} catch (err) {
-			console.error("Error deleting extra:", err);
+			logger.error("Extra", "Error deleting extra", err);
 			res.status(400).json({
 				error: err.message || "Failed to delete record",
 			});

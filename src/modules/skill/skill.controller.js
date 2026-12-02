@@ -1,4 +1,5 @@
 const SkillService = require("./skill.service");
+const logger = require("../../utils/logger");
 
 const SkillController = {
 	async addSkill(req, res) {
@@ -10,7 +11,7 @@ const SkillController = {
 				data: skill,
 			});
 		} catch (error) {
-			console.error("Error adding skill:", error);
+			logger.error("Skill", "Error adding skill", error);
 			if (error.message === "User not found") {
 				return res.status(404).json({
 					message: "User not found",
@@ -31,7 +32,7 @@ const SkillController = {
 				data: skills,
 			});
 		} catch (error) {
-			console.error("Error fetching skills:", error);
+			logger.error("Skill", "Error fetching skills", error);
 			res.status(500).json({
 				message: "Failed to fetch skills",
 				error: error.message,
@@ -55,7 +56,7 @@ const SkillController = {
 				data: skill,
 			});
 		} catch (error) {
-			console.error("Error fetching skill:", error);
+			logger.error("Skill", "Error fetching skill", error);
 			res.status(500).json({
 				message: "Failed to fetch skill",
 				error: error.message,
@@ -75,7 +76,7 @@ const SkillController = {
 				data: updated,
 			});
 		} catch (error) {
-			console.error("Error updating skill:", error);
+			logger.error("Skill", "Error updating skill", error);
 			if (error.message === "Skill not found or access denied") {
 				return res.status(404).json({
 					message: "Skill not found or access denied",
@@ -95,7 +96,7 @@ const SkillController = {
 				message: "Skill deleted successfully",
 			});
 		} catch (error) {
-			console.error("Error deleting skill:", error);
+			logger.error("Skill", "Error deleting skill", error);
 			if (error.message === "Skill not found or access denied") {
 				return res.status(404).json({
 					message: "Skill not found or access denied",

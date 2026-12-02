@@ -1,13 +1,14 @@
 const { Pool } = require("pg");
 const config = require("../config");
+const logger = require("../utils/logger");
 
 const pool = new Pool(config.db);
 
 pool.query("SELECT NOW()", (err, res) => {
 	if (err) {
-		console.error("Database connection failed:", err.stack);
+		logger.error("DB", "Database connection failed", err);
 	} else {
-		console.log("Connected to DB at:", res.rows[0].now);
+		logger.info("DB", "Connected to database");
 	}
 });
 

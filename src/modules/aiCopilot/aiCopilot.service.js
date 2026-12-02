@@ -2,6 +2,7 @@ const pool = require("../../db/index");
 const redis = require("../../utils/redisClient");
 const config = require("../../config");
 const queries = require("./aiCopilot.queries");
+const logger = require("../../utils/logger");
 
 const REDIS_KEY_PREFIX = "aiCopilot:lastIngestedAt:";
 const redisKeyFor = (userId) => `${REDIS_KEY_PREFIX}${userId}`;
@@ -26,10 +27,7 @@ const AiCopilotService = {
 			const cached = await redis.get(redisKeyFor(userId));
 			if (cached) return new Date(cached);
 		} catch (err) {
-			console.error(
-				"AiCopilot: Redis read failed, falling back to DB:",
-				err,
-			);
+			logger.error("AiCopilot", "Redis read failed, falling back to DB", err);
 		}
 
 		const { rows } = await pool.query(queries._getStatusByUser(), [userId]);
@@ -42,7 +40,7 @@ const AiCopilotService = {
 					new Date(status.lastIngestedAt).toISOString(),
 				);
 			} catch (err) {
-				console.error("AiCopilot: Redis warm-up failed:", err);
+				logger.error("AiCopilot", "Redis warm-up failed", err);
 			}
 		}
 		return status?.lastIngestedAt ? new Date(status.lastIngestedAt) : null;
@@ -103,7 +101,7 @@ const AiCopilotService = {
 				new Date(status.lastIngestedAt).toISOString(),
 			);
 		} catch (err) {
-			console.error("AiCopilot: Redis write failed after ingest:", err);
+			logger.error("AiCopilot", "Redis write failed after ingest", err);
 		}
 		return status;
 	},

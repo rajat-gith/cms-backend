@@ -1,5 +1,6 @@
 const redis = require("../../utils/redisClient");
 const config = require("../../config/index");
+const logger = require("../../utils/logger");
 
 const WINDOW_SECONDS = parseInt(config.apiRateLimit.limitWindow || "60", 10);
 const MAX_REQUESTS = parseInt(config.apiRateLimit.limitMaxRequests || "30", 10);
@@ -39,7 +40,7 @@ async function publicRateLimit(req, res, next) {
 
 		return next();
 	} catch (err) {
-		console.error("publicRateLimit: Redis error, failing open:", err);
+		logger.error("PublicRateLimit", "Redis error, failing open", err);
 		return next();
 	}
 }

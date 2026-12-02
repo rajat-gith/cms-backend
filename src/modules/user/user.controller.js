@@ -1,6 +1,7 @@
 const UserService = require("./user.service");
 const AuthService = require("../auth/auth.service");
 const config = require("../../config");
+const logger = require("../../utils/logger");
 
 class UserController {
 	static async getProfile(req, res) {
@@ -14,7 +15,7 @@ class UserController {
 				data: user,
 			});
 		} catch (error) {
-			console.error("Error retrieving profile:", error);
+			logger.error("User", "Error retrieving profile", error);
 			res.status(500).json({
 				message: "Error retrieving profile.",
 				error: error.message,
@@ -86,7 +87,7 @@ class UserController {
 				data: updatedUser,
 			});
 		} catch (error) {
-			console.error("Error updating profile:", error);
+			logger.error("User", "Error updating profile", error);
 			res.status(500).json({
 				message: "Error updating profile.",
 				error: error.message,
@@ -134,8 +135,9 @@ class UserController {
 			}
 
 			if (currentUser.email !== googleEmail) {
-				console.warn(
-					`User ${currentUser.email} linking Google _id with different email ${googleEmail}`
+				logger.warn(
+					"User",
+					`User ${currentUser._id} linking a Google account with a different email`
 				);
 			}
 
@@ -157,7 +159,7 @@ class UserController {
 				data: updatedUser,
 			});
 		} catch (error) {
-			console.error("Error linking Google account:", error);
+			logger.error("User", "Error linking Google account", error);
 			res.status(500).json({
 				message: "Failed to link Google account.",
 				error: error.message,
@@ -200,7 +202,7 @@ class UserController {
 				data: updatedUser,
 			});
 		} catch (error) {
-			console.error("Error unlinking Google account:", error);
+			logger.error("User", "Error unlinking Google account", error);
 			res.status(500).json({
 				message: "Failed to unlink Google account.",
 				error: error.message,

@@ -2,6 +2,7 @@ const bcrypt = require("bcrypt");
 const redis = require("../../utils/redisClient");
 const ApiCredentialService = require("./apiCredential.service");
 const UserService = require("../user/user.service");
+const logger = require("../../utils/logger");
 
 const CACHE_PREFIX = "apiKey:";
 
@@ -56,11 +57,13 @@ async function apiKeyAuth(req, res, next) {
 		req.apiCredential = credential;
 
 		// 7. Update lastUsedAt (non-blocking)
-		ApiCredentialService.updateLastUsed(credential._id).catch(console.error);
+		ApiCredentialService.updateLastUsed(credential._id).catch((err) =>
+			logger.error("ApiKeyAuth", "Failed to update lastUsedAt", err),
+		);
 
 		next();
 	} catch (err) {
-		console.error("API Key Auth Error:", err);
+		logger.error("ApiKeyAuth", "API key authentication error", err);
 		res.status(500).json({ message: "Internal Server Error" });
 	}
 }

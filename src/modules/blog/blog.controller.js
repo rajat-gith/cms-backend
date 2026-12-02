@@ -1,4 +1,5 @@
 const BlogService = require("./blog.service");
+const logger = require("../../utils/logger");
 
 const BlogController = {
 	async createBlog(req, res) {
@@ -17,6 +18,7 @@ const BlogController = {
 				data: blog,
 			});
 		} catch (err) {
+			logger.error("Blog", "Error in createBlog", err);
 			const msg = err.message;
 			const status =
 				msg === "User not found"
@@ -33,6 +35,7 @@ const BlogController = {
 			const blogs = await BlogService.getBlogsByUser(req.user._id);
 			res.json({ success: true, count: blogs.length, data: blogs });
 		} catch (err) {
+			logger.error("Blog", "Error in getBlogs", err);
 			res.status(500).json({ success: false, message: err.message });
 		}
 	},
@@ -54,6 +57,7 @@ const BlogController = {
 			}
 			res.json({ success: true, data: blog });
 		} catch (err) {
+			logger.error("Blog", "Error in getBlogById", err);
 			res.status(500).json({ success: false, message: err.message });
 		}
 	},
@@ -83,6 +87,7 @@ const BlogController = {
 				data: updated,
 			});
 		} catch (err) {
+			logger.error("Blog", "Error in updateBlog", err);
 			res.status(500).json({ success: false, message: err.message });
 		}
 	},
@@ -109,6 +114,7 @@ const BlogController = {
 				data: result,
 			});
 		} catch (err) {
+			logger.error("Blog", "Error in deleteBlog", err);
 			res.status(500).json({ success: false, message: err.message });
 		}
 	},
@@ -131,6 +137,7 @@ const BlogController = {
 				data: blogs,
 			});
 		} catch (err) {
+			logger.error("Blog", "Error in searchBlogs", err);
 			res.status(500).json({ success: false, message: err.message });
 		}
 	},
@@ -143,6 +150,7 @@ const BlogController = {
 				data: { totalBlogs: total, userId: req.user._id },
 			});
 		} catch (err) {
+			logger.error("Blog", "Error in getBlogStats", err);
 			res.status(500).json({ success: false, message: err.message });
 		}
 	},

@@ -1,7 +1,7 @@
 const app = require("./src/app");
 const config = require("./src/config");
+const logger = require("./src/utils/logger");
 
 app.listen(config.port, () => {
-	console.log(`Server running on http://localhost:${config.port}`);
-	console.log(`Frontend URL allowed: ${config.frontendDeployedUrl}`);
+	logger.info("Server", `Server running on port ${config.port}`);
 });

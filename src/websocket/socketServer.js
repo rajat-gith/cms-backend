@@ -1,5 +1,6 @@
 const { Server } = require("socket.io");
 const jwt = require("jsonwebtoken");
+const logger = require("../utils/logger");
 const BlogLockManager = require("./services/BlogLockManager");
 const BlogRoomManager = require("./services/BlogRoomManager");
 const UserSessionManager = require("./services/UserSessionManager");
@@ -53,7 +54,7 @@ class SocketServer {
 
 	setupConnectionHandling() {
 		this.io.on("connection", (socket) => {
-			console.log(`User ${socket.user.name} connected: ${socket._id}`);
+			logger.info("Socket", `User ${socket.userId} connected: ${socket.id}`);
 
 			// Register user session
 			this.sessionManager.addUserSession(socket.userId, socket._id);
@@ -117,8 +118,9 @@ class SocketServer {
 					activeUsers,
 				});
 
-				console.log(
-					`User ${socket.user.name} joined blog room ${blogId}`
+				logger.info(
+					"Socket",
+					`User ${socket.userId} joined blog room ${blogId}`
 				);
 			} catch (error) {
 				socket.emit("error", { message: "Failed to join blog room" });
@@ -137,7 +139,7 @@ class SocketServer {
 				timestamp: new Date(),
 			});
 
-			console.log(`User ${socket.user.name} left blog room ${blogId}`);
+			logger.info("Socket", `User ${socket.userId} left blog room ${blogId}`);
 		});
 	}
 
@@ -418,7 +420,7 @@ class SocketServer {
 
 	handleDisconnection(socket) {
 		socket.on("disconnect", async (reason) => {
-			console.log(`User ${socket.user.name} disconnected: ${reason}`);
+			logger.info("Socket", `User ${socket.userId} disconnected: ${reason}`);
 
 			try {
 				// Remove from session manager
@@ -461,7 +463,7 @@ class SocketServer {
 					});
 				});
 			} catch (error) {
-				console.error("Error handling disconnection:", error);
+				logger.error("Socket", "Error handling disconnection", error);
 			}
 		});
 	}
@@ -493,7 +495,7 @@ class SocketServer {
 					});
 				}
 			} catch (error) {
-				console.error("Heartbeat check failed:", error);
+				logger.error("Socket", "Heartbeat check failed", error);
 			}
 		}, 2 * 60 * 1000); // 2 minutes
 	}
@@ -877,6 +879,6 @@ app.use("/api", require("./routes"));
 
 const PORT = process.env.PORT || 3001;
 server.listen(PORT, () => {
-	console.log(`Server running on port ${PORT}`);
-	console.log("WebSocket server initialized for blog concurrency");
+	logger.info("Server", `Server running on port ${PORT}`);
+	logger.info("Socket", "WebSocket server initialized for blog concurrency");
 });

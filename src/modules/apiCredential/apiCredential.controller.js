@@ -1,6 +1,7 @@
 const bcrypt = require("bcrypt");
 const { v4: uuidv4 } = require("uuid");
 const ApiCredentialService = require("./apiCredential.service");
+const logger = require("../../utils/logger");
 
 const MAX_API_KEYS = 2;
 
@@ -44,7 +45,7 @@ const ApiCredentialController = {
 				},
 			});
 		} catch (err) {
-			console.error("Error creating API credential:", err);
+			logger.error("ApiCredential", "Error creating API credential", err);
 			res.status(500).json({ message: "Internal server error" });
 		}
 	},
@@ -56,7 +57,6 @@ const ApiCredentialController = {
 			const creds = await ApiCredentialService.getCredentialsByUser(
 				userId
 			);
-			console.log(userId)
 
 			const response = creds.map((cred) => ({
 				_id: cred._id,
@@ -70,7 +70,7 @@ const ApiCredentialController = {
 
 			res.json({ credentials: response });
 		} catch (err) {
-			console.error("Error fetching credentials:", err);
+			logger.error("ApiCredential", "Error fetching credentials", err);
 			res.status(500).json({ message: "Failed to fetch credentials" });
 		}
 	},
@@ -96,7 +96,7 @@ const ApiCredentialController = {
 				deletedId: deleted._id,
 			});
 		} catch (err) {
-			console.error("Error deleting API key:", err);
+			logger.error("ApiCredential", "Error deleting API key", err);
 			res.status(500).json({ message: "Error deleting API key" });
 		}
 	},
@@ -131,7 +131,7 @@ const ApiCredentialController = {
 				},
 			});
 		} catch (err) {
-			console.error("Error toggling credential:", err);
+			logger.error("ApiCredential", "Error toggling credential", err);
 			res.status(500).json({ message: "Error toggling active status" });
 		}
 	},

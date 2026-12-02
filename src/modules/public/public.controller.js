@@ -1,4 +1,5 @@
 const path = require("path");
+const logger = require("../../utils/logger");
 
 const PublicController = {
 	async getEntityData(req, res) {
@@ -11,7 +12,6 @@ const PublicController = {
 		}
 
 		let servicePath;
-        console.log(entity)
 		try {
 			if (entity === "profile") {
 				const userService = require(path.join(
@@ -64,10 +64,7 @@ const PublicController = {
 			const data = await serviceFunction(user._id);
 			return res.json({ data });
 		} catch (err) {
-			console.error(
-				`❌ Error loading service from ${servicePath}:`,
-				err.message
-			);
+			logger.error("Public", `Error fetching ${key} data`, err);
 			return res.status(500).json({
 				message: `Failed to fetch ${key} data`,
 				error: err.message,

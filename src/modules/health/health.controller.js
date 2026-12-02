@@ -1,4 +1,5 @@
 const HealthService = require("./health.service");
+const logger = require("../../utils/logger");
 
 class HealthController {
 	static async getHealth(req, res) {
@@ -23,7 +24,7 @@ class HealthController {
 				},
 			});
 		} catch (error) {
-			console.error("Health check error:", error);
+			logger.error("Health", "Health check error", error);
 			res.status(500).json({
 				status: "ERROR",
 				message: "Health check failed to execute.",
@@ -55,6 +56,7 @@ class HealthController {
 				details: dbStatus,
 			});
 		} catch (error) {
+			logger.error("Health", "Readiness check error", error);
 			return res.status(503).json({
 				status: "NOT_READY",
 				error: error.message,

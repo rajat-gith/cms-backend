@@ -2,6 +2,7 @@ const { v4: uuidv4 } = require("uuid");
 const bcrypt = require("bcrypt");
 const AiCopilotService = require("./aiCopilot.service");
 const ApiCredentialService = require("../apiCredential/apiCredential.service");
+const logger = require("../../utils/logger");
 
 const AiCopilotController = {
 	/**
@@ -15,7 +16,7 @@ const AiCopilotController = {
 			const status = await AiCopilotService.getStatus(userId);
 			res.status(200).json({ data: status });
 		} catch (err) {
-			console.error("Error fetching AI copilot status:", err);
+			logger.error("AiCopilot", "Error fetching AI copilot status", err);
 			res.status(500).json({
 				error: err.message || "Failed to fetch AI copilot status",
 			});
@@ -70,7 +71,7 @@ const AiCopilotController = {
 				throw ingestErr;
 			}
 		} catch (err) {
-			console.error("Error syncing AI copilot:", err);
+			logger.error("AiCopilot", "Error syncing AI copilot", err);
 			res.status(502).json({
 				error: err.message || "Failed to sync profile data",
 			});
@@ -94,7 +95,7 @@ const AiCopilotController = {
 			);
 			res.status(200).json({ data: result });
 		} catch (err) {
-			console.error("Error asking AI copilot:", JSON.stringify(err));
+			logger.error("AiCopilot", "Error asking AI copilot", err);
 			res.status(502).json({
 				error: err.message || "Failed to get an answer right now",
 			});
