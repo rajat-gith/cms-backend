@@ -108,7 +108,8 @@ const toCamelCase = (obj) => {
 	if (!obj || typeof obj !== "object") return obj;
 	const result = {};
 	for (const [key, value] of Object.entries(obj)) {
-		const camelKey = key.replace(/_([a-z])/g, (_, letter) =>
+		// (?!^) keeps a leading underscore, so "_id" stays "_id" (not "Id")
+		const camelKey = key.replace(/(?!^)_([a-z])/g, (_, letter) =>
 			letter.toUpperCase()
 		);
 		result[camelKey] = value;

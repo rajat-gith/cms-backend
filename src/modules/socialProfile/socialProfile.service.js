@@ -216,4 +216,9 @@ const SocialProfileService = {
 	},
 };
 
+// Plural alias: socialProfile.controller.js calls `getSocialProfilesByUser`,
+// which otherwise doesn't exist.
+SocialProfileService.getSocialProfilesByUser =
+	SocialProfileService.getSocialProfileByUser;
+
 module.exports = SocialProfileService;
