@@ -1,5 +1,15 @@
 const ExtraService = require("./extra.service");
 const logger = require("../../utils/logger");
+const { HttpError } = require("../../utils/httpError");
+
+// Other failures are reported as 400 here rather than 500, as they always were
+const sendExtraError = (res, err, fallbackMessage) => {
+	const isHttpError = err instanceof HttpError;
+	if (!isHttpError) logger.error("Extra", fallbackMessage, err);
+
+	const message = err.message || fallbackMessage;
+	res.status(isHttpError ? err.status : 400).json({ message, error: message });
+};
 
 const ExtraController = {
 	async create(req, res) {
@@ -12,10 +22,7 @@ const ExtraController = {
 				data: result,
 			});
 		} catch (err) {
-			logger.error("Extra", "Error creating extra", err);
-			res.status(400).json({
-				error: err.message || "Failed to create record",
-			});
+			sendExtraError(res, err, "Failed to create record");
 		}
 	},
 
@@ -29,10 +36,7 @@ const ExtraController = {
 				count: result.length,
 			});
 		} catch (err) {
-			logger.error("Extra", "Error fetching extras", err);
-			res.status(400).json({
-				error: err.message || "Failed to fetch records",
-			});
+			sendExtraError(res, err, "Failed to fetch records");
 		}
 	},
 
@@ -52,10 +56,7 @@ const ExtraController = {
 				data: result,
 			});
 		} catch (err) {
-			logger.error("Extra", "Error updating extra", err);
-			res.status(400).json({
-				error: err.message || "Failed to update record",
-			});
+			sendExtraError(res, err, "Failed to update record");
 		}
 	},
 
@@ -70,10 +71,7 @@ const ExtraController = {
 				data: result,
 			});
 		} catch (err) {
-			logger.error("Extra", "Error deleting extra", err);
-			res.status(400).json({
-				error: err.message || "Failed to delete record",
-			});
+			sendExtraError(res, err, "Failed to delete record");
 		}
 	},
 };

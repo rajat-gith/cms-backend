@@ -1,5 +1,5 @@
 const SocialProfileService = require("./socialProfile.service");
-const logger = require("../../utils/logger");
+const { sendError } = require("../../utils/httpError");
 
 const SocialProfileController = {
 	// Create profile
@@ -16,11 +16,7 @@ const SocialProfileController = {
 				data: socialProfile,
 			});
 		} catch (error) {
-			logger.error("SocialProfile", "Error in createProfile", error);
-			res.status(500).json({
-				message: "Error creating profile",
-				error: error.message,
-			});
+			sendError(res, error, "SocialProfile", "Error creating profile");
 		}
 	},
 
@@ -55,11 +51,7 @@ const SocialProfileController = {
 				data: updated,
 			});
 		} catch (error) {
-			logger.error("SocialProfile", "Error in updateProfile", error);
-			res.status(500).json({
-				message: "Error updating profile",
-				error: error.message,
-			});
+			sendError(res, error, "SocialProfile", "Error updating profile");
 		}
 	},
 
@@ -76,11 +68,7 @@ const SocialProfileController = {
 				data: profiles,
 			});
 		} catch (error) {
-			logger.error("SocialProfile", "Error in getProfile", error);
-			res.status(500).json({
-				message: "Error fetching profile",
-				error: error.message,
-			});
+			sendError(res, error, "SocialProfile", "Error fetching profile");
 		}
 	},
 
@@ -107,11 +95,7 @@ const SocialProfileController = {
 				data: profile,
 			});
 		} catch (error) {
-			logger.error("SocialProfile", "Error in getProfileById", error);
-			res.status(500).json({
-				message: "Error fetching profile",
-				error: error.message,
-			});
+			sendError(res, error, "SocialProfile", "Error fetching profile");
 		}
 	},
 
@@ -125,11 +109,7 @@ const SocialProfileController = {
 				data: profiles,
 			});
 		} catch (error) {
-			logger.error("SocialProfile", "Error in getPublicProfiles", error);
-			res.status(500).json({
-				message: "Error fetching public profiles",
-				error: error.message,
-			});
+			sendError(res, error, "SocialProfile", "Error fetching public profiles");
 		}
 	},
 
@@ -160,11 +140,7 @@ const SocialProfileController = {
 				message: "Profile deleted",
 			});
 		} catch (error) {
-			logger.error("SocialProfile", "Error in deleteProfile", error);
-			res.status(500).json({
-				message: "Error deleting profile",
-				error: error.message,
-			});
+			sendError(res, error, "SocialProfile", "Error deleting profile");
 		}
 	},
 
@@ -189,11 +165,7 @@ const SocialProfileController = {
 				data: filteredProfiles,
 			});
 		} catch (error) {
-			logger.error("SocialProfile", "Error in getProfilesByUserId", error);
-			res.status(500).json({
-				message: "Error fetching user profiles",
-				error: error.message,
-			});
+			sendError(res, error, "SocialProfile", "Error fetching user profiles");
 		}
 	},
 };

@@ -1,5 +1,5 @@
 const ProjectService = require("./project.service");
-const logger = require("../../utils/logger");
+const { sendError } = require("../../utils/httpError");
 
 class ProjectController {
     static async addProject(req, res) {
@@ -8,11 +8,7 @@ class ProjectController {
             const project = await ProjectService.addProject(data);
             res.status(201).json({ message: "Project created", data: project });
         } catch (err) {
-            logger.error("Project", "Error in addProject", err);
-            res.status(500).json({
-                message: "Failed to create project",
-                error: err.message,
-            });
+            sendError(res, err, "Project", "Failed to create project");
         }
     }
 
@@ -23,11 +19,7 @@ class ProjectController {
             );
             res.json(projects);
         } catch (err) {
-            logger.error("Project", "Error in getProjects", err);
-            res.status(500).json({
-                message: "Failed to get projects",
-                error: err.message,
-            });
+            sendError(res, err, "Project", "Failed to get projects");
         }
     }
 
@@ -35,28 +27,21 @@ class ProjectController {
         try {
             const updated = await ProjectService.updateProject(
                 req.params._id,
+                req.user._id,
                 req.body
             );
             res.json({ message: "Project updated", project: updated });
         } catch (err) {
-            logger.error("Project", "Error in updateProject", err);
-            res.status(500).json({
-                message: "Failed to update project",
-                error: err.message,
-            });
+            sendError(res, err, "Project", "Failed to update project");
         }
     }
 
     static async deleteProject(req, res) {
         try {
-            await ProjectService.deleteProject(req.params._id);
+            await ProjectService.deleteProject(req.params._id, req.user._id);
             res.json({ message: "Project deleted" });
         } catch (err) {
-            logger.error("Project", "Error in deleteProject", err);
-            res.status(500).json({
-                message: "Failed to delete project",
-                error: err.message,
-            });
+            sendError(res, err, "Project", "Failed to delete project");
         }
     }
 }

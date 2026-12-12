@@ -86,8 +86,8 @@ Success (`200`):
 
 | Status | When | Body |
 | --- | --- | --- |
-| `400` | No entity in the path (`GET /public`) | `{ "message": "Missing entity. Use /public/:entity or /public/:module/:entity" }` |
-| `400` | Path not in the allowlist | `{ "message": "Unknown entity: <path>" }` |
+| `400` | Valid credentials but no entity in the path (`GET /public`) | `{ "message": "Missing entity. Use /public/:entity or /public/:module/:entity" }` |
+| `400` | Valid credentials but a path not in the allowlist | `{ "message": "Unknown entity: <path>" }` |
 | `401` | Missing `X-API-Key` / `X-API-Secret` | `{ "message": "Missing X-API-Key or X-API-Secret in headers" }` |
 | `401` | Unknown key, wrong secret, or user no longer exists | `{ "message": "Invalid API key" }`, `"Invalid API secret"` or `"User not found"` |
 | `429` | Rate limit exceeded | `{ "message": "Too many requests...", "retryAfterSeconds": 12 }` |

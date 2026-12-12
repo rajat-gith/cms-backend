@@ -1,5 +1,8 @@
 const pool = require("../../db/index");
 const skillQueries = require("./skill.queries");
+const { badRequest, conflict, notFound } = require("../../utils/httpError");
+
+const duplicateSkill = (name) => conflict(`You already have the skill "${name}"`);
 
 class SkillService {
 	static mapDbRowToSkill(row) {
@@ -16,101 +19,78 @@ class SkillService {
 	}
 
 	static async addSkill(data) {
-		const { name, level, category, userId } = data;
-		const client = await pool.connect();
+		const { level, category, userId } = data;
+		const name = data.name?.trim();
+		if (!name) throw badRequest("Skill name is required");
 
-		try {
-			await client.query("BEGIN");
-
-			const userCheck = await client.query(
-				skillQueries._validateUserExistsQuery(),
-				[userId]
-			);
-
-			if (userCheck.rows.length === 0) {
-				throw new Error("User not found");
-			}
-
-			const result = await client.query(skillQueries._addSkillQuery(), [
-				name,
-				level,
-				category,
-				userId,
-			]);
-
-			await client.query("COMMIT");
-			return SkillService.mapDbRowToSkill(result.rows[0]);
-		} catch (error) {
-			await client.query("ROLLBACK");
-			throw error;
-		} finally {
-			client.release();
+		const duplicate = await pool.query(
+			skillQueries._findSkillByNameQuery(),
+			[userId, name]
+		);
+		if (duplicate.rows.length > 0) {
+			throw duplicateSkill(duplicate.rows[0].name);
 		}
+
+		const result = await pool.query(skillQueries._addSkillQuery(), [
+			name,
+			level,
+			category,
+			userId,
+		]);
+		return SkillService.mapDbRowToSkill(result.rows[0]);
 	}
 
 	static async getSkillsByUser(userId) {
-		const client = await pool.connect();
-
-		try {
-			const result = await client.query(
-				skillQueries._getSkillsByUserQuery(),
-				[userId]
-			);
-			return result.rows.map(SkillService.mapDbRowToSkill);
-		} finally {
-			client.release();
-		}
+		const result = await pool.query(skillQueries._getSkillsByUserQuery(), [
+			userId,
+		]);
+		return result.rows.map(SkillService.mapDbRowToSkill);
 	}
 
 	static async updateSkill(skillId, updates, userId) {
-		const { name, level, category } = updates;
-		const client = await pool.connect();
-
-		try {
-			await client.query("BEGIN");
-
-			const result = await client.query(
-				skillQueries._updateSkillQuery(),
-				[skillId, name, level, category, userId]
-			);
-
-			if (result.rows.length === 0) {
-				throw new Error("Skill not found or access denied");
-			}
-
-			await client.query("COMMIT");
-			return SkillService.mapDbRowToSkill(result.rows[0]);
-		} catch (error) {
-			await client.query("ROLLBACK");
-			throw error;
-		} finally {
-			client.release();
+		const { level, category } = updates;
+		const name = updates.name?.trim();
+		if (updates.name !== undefined && !name) {
+			throw badRequest("Skill name is required");
 		}
+
+		if (name) {
+			const { rows: sameName } = await pool.query(
+				skillQueries._findSkillByNameQuery(),
+				[userId, name]
+			);
+			// If this skill is in the list its name isn't really changing, so
+			// a duplicate saved earlier can still have its level edited
+			if (
+				sameName.length > 0 &&
+				!sameName.some((skill) => String(skill._id) === String(skillId))
+			) {
+				throw duplicateSkill(sameName[0].name);
+			}
+		}
+
+		const result = await pool.query(skillQueries._updateSkillQuery(), [
+			skillId,
+			name,
+			level,
+			category,
+			userId,
+		]);
+		if (result.rows.length === 0) {
+			throw notFound("Skill not found or access denied");
+		}
+		return SkillService.mapDbRowToSkill(result.rows[0]);
 	}
 
 	static async deleteSkill(skillId, userId) {
-		const client = await pool.connect();
-
-		try {
-			await client.query("BEGIN");
-
-			const result = await client.query(
-				skillQueries._deleteSkillQuery(),
-				[skillId, userId]
-			);
-
-			if (result.rows.length === 0) {
-				throw new Error("Skill not found or access denied");
-			}
-
-			await client.query("COMMIT");
-			return result.rows[0];
-		} catch (error) {
-			await client.query("ROLLBACK");
-			throw error;
-		} finally {
-			client.release();
+		const result = await pool.query(skillQueries._deleteSkillQuery(), [
+			skillId,
+			userId,
+		]);
+		if (result.rows.length === 0) {
+			throw notFound("Skill not found or access denied");
 		}
+		return result.rows[0];
 	}
 
 	static async getSkillById(skillId) {

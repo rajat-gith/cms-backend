@@ -1,13 +1,32 @@
 const pool = require("../../db/index");
 const queries = require("./certification.queries");
+const { toDateOnly, assertDateOrder } = require("../../utils/validation");
+const { badRequest } = require("../../utils/httpError");
+
+const resolveDates = (issue, expiration) => {
+	const issueDate = toDateOnly(issue, "Issue date");
+	const expirationDate = toDateOnly(expiration, "Expiration date");
+
+	if (!issueDate) throw badRequest("Issue date is required");
+	assertDateOrder(
+		issueDate,
+		expirationDate,
+		"Expiration date cannot be before issue date"
+	);
+	return {
+		issueDate,
+		expirationDate,
+		isExpired: Boolean(
+			expirationDate && expirationDate < toDateOnly(new Date())
+		),
+	};
+};
 
 class CertificationService {
 	static async addCertification(data) {
 		const {
 			name,
 			issuingOrganization,
-			issueDate,
-			expirationDate,
 			credentialId,
 			credentialURL,
 			category,
@@ -15,19 +34,18 @@ class CertificationService {
 			userId,
 		} = data;
 
-		const formattedIssueDate = new Date(issueDate);
-		const formattedExpirationDate = expirationDate
-			? new Date(expirationDate)
-			: null;
-		const isExpired = !expirationDate;
+		const { issueDate, expirationDate, isExpired } = resolveDates(
+			data.issueDate,
+			data.expirationDate
+		);
 
 		const client = await pool.connect();
 		try {
 			const result = await client.query(queries._addCertification(), [
 				name,
 				issuingOrganization,
-				formattedIssueDate,
-				formattedExpirationDate,
+				issueDate,
+				expirationDate,
 				isExpired,
 				credentialId,
 				credentialURL,
@@ -54,23 +72,23 @@ class CertificationService {
 		}
 	}
 
-	static async updateCertification(certId, updates) {
+	static async updateCertification(certId, updates, existing) {
 		const {
 			name,
 			issuingOrganization,
-			issueDate,
-			expirationDate,
-			isExpired,
 			credentialId,
 			credentialURL,
 			category,
 			skills,
 		} = updates;
 
-		const formattedIssueDate = issueDate ? new Date(issueDate) : null;
-		const formattedExpirationDate = expirationDate
-			? new Date(expirationDate)
-			: null;
+		// An empty expiration date clears it; one left out keeps the old value
+		const { issueDate, expirationDate, isExpired } = resolveDates(
+			updates.issueDate || existing.issueDate,
+			updates.expirationDate !== undefined
+				? updates.expirationDate
+				: existing.expirationDate
+		);
 
 		const client = await pool.connect();
 		try {
@@ -78,8 +96,8 @@ class CertificationService {
 				certId,
 				name,
 				issuingOrganization,
-				formattedIssueDate,
-				formattedExpirationDate,
+				issueDate,
+				expirationDate,
 				isExpired,
 				credentialId,
 				credentialURL,

@@ -4,9 +4,10 @@ const ExtraController = require("./extra.controller");
 const validateExtraType = require("./extra.middleware");
 const { validateAuthenticationToken } = require("../auth/auth.middleware");
 
-// Apply middlewares to all routes that have :type
+// Apply middlewares to all routes that have :type. Auth goes first so that an
+// unauthenticated request gets a 401 whether or not the type exists.
+router.use(validateAuthenticationToken);
 router.use("/:type", validateExtraType);
-router.use("/:type", validateAuthenticationToken);
 
 // Routes
 router.post("/:type", ExtraController.create);

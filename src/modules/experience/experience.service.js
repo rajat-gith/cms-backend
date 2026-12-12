@@ -1,133 +1,111 @@
 const experienceQueries = require("./experience.queries");
 const pool = require("../../db/index");
+const { resolvePeriod } = require("../../utils/validation");
+const { notFound } = require("../../utils/httpError");
+
+// This module calls the flag `ongoing`; the shared helper uses `isOngoing`
+const resolveExperiencePeriod = (period, existingRow) =>
+	resolvePeriod(
+		period && {
+			startDate: period.startDate,
+			endDate: period.endDate,
+			isOngoing: period.ongoing,
+		},
+		existingRow && {
+			startDate: existingRow.start_date,
+			endDate: existingRow.end_date,
+			isOngoing: existingRow.ongoing,
+		}
+	);
 
 class ExperienceService {
 	static async addExperience(data) {
-		const client = await pool.connect();
-		try {
-			await client.query("BEGIN");
+		const {
+			userId,
+			title,
+			company,
+			location,
+			employmentType,
+			period,
+			description,
+			technologiesUsed,
+		} = data;
+		const { startDate, endDate, isOngoing } =
+			resolveExperiencePeriod(period);
 
-			const {
-				userId,
-				title,
-				company,
-				location,
-				employmentType,
-				period: { startDate, endDate, ongoing },
-				description,
-				technologiesUsed,
-			} = data;
-
-			const query = experienceQueries._addExperienceQuery();
-			const values = [
-				userId,
-				title,
-				company,
-				location || null,
-				employmentType,
-				startDate,
-				endDate || null,
-				ongoing || false,
-				description || null,
-				technologiesUsed || [],
-			];
-
-			const result = await client.query(query, values);
-			await client.query("COMMIT");
-			return ExperienceService.transformExperienceData(result.rows[0]);
-		} catch (error) {
-			await client.query("ROLLBACK");
-			throw error;
-		} finally {
-			client.release();
-		}
+		const result = await pool.query(experienceQueries._addExperienceQuery(), [
+			userId,
+			title,
+			company,
+			location || null,
+			employmentType,
+			startDate,
+			endDate,
+			isOngoing,
+			description || null,
+			technologiesUsed || [],
+		]);
+		return ExperienceService.transformExperienceData(result.rows[0]);
 	}
 
 	static async getExperiencesByUser(userId) {
-		const client = await pool.connect();
-		try {
-			const query = experienceQueries._getExperiencesByUserQuery();
-			const result = await client.query(query, [userId]);
-
-			return result.rows.map((row) => ExperienceService.transformExperienceData(row));
-		} finally {
-			client.release();
-		}
+		const result = await pool.query(
+			experienceQueries._getExperiencesByUserQuery(),
+			[userId]
+		);
+		return result.rows.map((row) =>
+			ExperienceService.transformExperienceData(row)
+		);
 	}
 
-	static async updateExperience(_id, updates) {
-		const client = await pool.connect();
-		try {
-			await client.query("BEGIN");
+	static async updateExperience(_id, userId, updates) {
+		const existing = await pool.query(
+			experienceQueries._getExperienceByIdQuery(),
+			[_id, userId]
+		);
+		if (existing.rows.length === 0) throw notFound("Experience not found");
 
-			// Check existence
-			const checkQuery = experienceQueries._getExperienceByIdQuery();
-			const checkResult = await client.query(checkQuery, [_id]);
+		const {
+			title,
+			company,
+			location,
+			employmentType,
+			period,
+			description,
+			technologiesUsed,
+		} = updates;
+		const { startDate, endDate, isOngoing } = resolveExperiencePeriod(
+			period,
+			existing.rows[0]
+		);
 
-			if (checkResult.rows.length === 0) {
-				throw new Error("Experience not found");
-			}
-
-			const {
+		const result = await pool.query(
+			experienceQueries._updateExperienceQuery(),
+			[
 				title,
 				company,
 				location,
 				employmentType,
-				period,
-				description,
-				technologiesUsed,
-			} = updates;
-
-			const query = experienceQueries._updateExperienceQuery();
-			const values = [
-				title,
-				company,
-				location,
-				employmentType,
-				period?.startDate,
-				period?.endDate,
-				period?.ongoing,
+				startDate,
+				endDate,
+				isOngoing,
 				description,
 				technologiesUsed,
 				_id,
-			];
-
-			const result = await client.query(query, values);
-
-			if (result.rows.length === 0) {
-				throw new Error("Experience update failed");
-			}
-
-			await client.query("COMMIT");
-			return ExperienceService.transformExperienceData(result.rows[0]);
-		} catch (error) {
-			await client.query("ROLLBACK");
-			throw error;
-		} finally {
-			client.release();
-		}
+				userId,
+			]
+		);
+		if (result.rows.length === 0) throw notFound("Experience not found");
+		return ExperienceService.transformExperienceData(result.rows[0]);
 	}
 
-	static async deleteExperience(_id) {
-		const client = await pool.connect();
-		try {
-			await client.query("BEGIN");
-
-			const query = experienceQueries._deleteExperienceQuery();
-			const result = await client.query(query, [_id]);
-
-			if (result.rows.length === 0) {
-				throw new Error("Experience not found");
-			}
-
-			await client.query("COMMIT");
-			return ExperienceService.transformExperienceData(result.rows[0]);
-		} catch (error) {
-			await client.query("ROLLBACK");
-			throw error;
-		} finally {
-			client.release();
-		}
+	static async deleteExperience(_id, userId) {
+		const result = await pool.query(
+			experienceQueries._deleteExperienceQuery(),
+			[_id, userId]
+		);
+		if (result.rows.length === 0) throw notFound("Experience not found");
+		return ExperienceService.transformExperienceData(result.rows[0]);
 	}
 
 	static transformExperienceData(row) {

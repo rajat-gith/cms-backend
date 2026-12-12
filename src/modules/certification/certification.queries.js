@@ -1,10 +1,15 @@
+// Expiry is worked out from the date on every read. The stored is_expired
+// flag goes stale once the date passes, and older rows have it inverted (true
+// for certifications that never expire).
+const IS_EXPIRED = `COALESCE(expiration_date::date < CURRENT_DATE, false)`;
+
 const CERT_COLUMNS = `
     _id, 
     name, 
     issuing_organization AS "issuingOrganization", 
     issue_date AS "issueDate", 
     expiration_date AS "expirationDate", 
-    is_expired AS "isExpired", 
+    ${IS_EXPIRED} AS "isExpired", 
     credential_id AS "credentialId", 
     credential_url AS "credentialURL", 
     category, 
@@ -47,9 +52,9 @@ const _updateCertification = () => {
         SET 
             name = COALESCE($2, name),
             issuing_organization = COALESCE($3, issuing_organization),
-            issue_date = COALESCE($4, issue_date),
-            expiration_date = COALESCE($5, expiration_date),
-            is_expired = COALESCE($6, is_expired),
+            issue_date = $4,
+            expiration_date = $5,
+            is_expired = $6,
             credential_id = COALESCE($7, credential_id),
             credential_url = COALESCE($8, credential_url),
             category = COALESCE($9, category),
@@ -88,7 +93,7 @@ const _getExpiredCertifications = () => {
     return `
         SELECT ${CERT_COLUMNS}
         FROM certifications 
-        WHERE user_id = $1 AND (is_expired = true OR expiration_date < CURRENT_DATE)
+        WHERE user_id = $1 AND ${IS_EXPIRED}
         ORDER BY expiration_date DESC
     `;
 };
@@ -97,7 +102,7 @@ const _getActiveCertifications = () => {
     return `
         SELECT ${CERT_COLUMNS}
         FROM certifications 
-        WHERE user_id = $1 AND is_expired = false AND (expiration_date IS NULL OR expiration_date >= CURRENT_DATE)
+        WHERE user_id = $1 AND NOT ${IS_EXPIRED}
         ORDER BY created_at DESC
     `;
 };

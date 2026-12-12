@@ -89,9 +89,10 @@ const _getSkillByIdAndUserQuery = () => {
     `;
 };
 
-const _validateUserExistsQuery = () => {
+const _findSkillByNameQuery = () => {
     return `
-        SELECT _id FROM users WHERE _id = $1
+        SELECT _id, name FROM skills
+        WHERE user_id = $1 AND LOWER(TRIM(name)) = LOWER(TRIM($2))
     `;
 };
 
@@ -102,5 +103,5 @@ module.exports = {
     _deleteSkillQuery,
     _getSkillByIdQuery,
     _getSkillByIdAndUserQuery,
-    _validateUserExistsQuery,
+    _findSkillByNameQuery,
 };

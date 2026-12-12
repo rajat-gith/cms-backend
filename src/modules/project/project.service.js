@@ -1,28 +1,133 @@
 const pool = require("../../db/index");
 const ProjectQueries = require("./project.queries");
+const { resolvePeriod } = require("../../utils/validation");
+const { badRequest, notFound } = require("../../utils/httpError");
+
+/**
+ * Checks the team size against the project type, using the stored value for
+ * whichever of the two the request leaves out.
+ */
+const assertTeamSize = (updates, existing = {}) => {
+	const teamSize = updates.teamSize ?? existing.teamSize;
+	const projectType =
+		updates.projectType ?? existing.projectType ?? "individual";
+
+	if (teamSize === null || teamSize === undefined) return;
+	if (!Number.isInteger(Number(teamSize)) || Number(teamSize) < 1) {
+		throw badRequest("Team size must be a whole number of 1 or more");
+	}
+	if (projectType === "individual" && Number(teamSize) > 1) {
+		throw badRequest("An individual project must have a team size of 1");
+	}
+};
+
+/** Older rows hold the achievements list as one JSON string. */
+const normalizeAchievements = (achievements) => {
+	if (!achievements) return [];
+	if (
+		Array.isArray(achievements) &&
+		achievements.length === 1 &&
+		typeof achievements[0] === "string" &&
+		achievements[0].startsWith("[") &&
+		achievements[0].endsWith("]")
+	) {
+		try {
+			return JSON.parse(achievements[0]);
+		} catch (e) {
+			// Not JSON after all, so keep it as is
+		}
+	}
+	return achievements;
+};
+
+/** Shapes a project row, its team members and their links for the API. */
+const formatProject = (row, members = [], links = []) => {
+	const { startDate, endDate, isOngoing, ...project } = row;
+	return {
+		...project,
+		achievements: normalizeAchievements(project.achievements),
+		teamMembers: members.map((member) => ({
+			name: member.name,
+			linkedinURL: member.linkedinURL,
+			twitterURL: member.twitterURL,
+			otherLinks: links
+				.filter((link) => link.teamMemberId === member.id)
+				.map(({ platform, url }) => ({ platform, url })),
+		})),
+		duration: { startDate, endDate, isOngoing },
+	};
+};
+
+const insertTeamMembers = async (client, projectId, teamMembers) => {
+	if (!teamMembers?.length) return { members: [], links: [] };
+
+	const { rows: members } = await client.query(
+		ProjectQueries._insertTeamMembers(teamMembers.length),
+		[
+			projectId,
+			...teamMembers.flatMap((member) => [
+				member.name,
+				member.linkedinURL || null,
+				member.twitterURL || null,
+			]),
+		]
+	);
+
+	// RETURNING gives the rows back in VALUES order, so indexes line up
+	const linkRows = teamMembers.flatMap((member, index) =>
+		(member.otherLinks || []).map((link) => [
+			members[index].id,
+			link.platform,
+			link.url,
+		])
+	);
+	if (linkRows.length === 0) return { members, links: [] };
+
+	const { rows: links } = await client.query(
+		ProjectQueries._insertTeamMemberOtherLinks(linkRows.length),
+		linkRows.flat()
+	);
+	return { members, links };
+};
+
+const fetchTeamMembers = async (db, projectIds) => {
+	const { rows: members } = await db.query(
+		ProjectQueries._getTeamMembersByProjects(),
+		[projectIds]
+	);
+	if (members.length === 0) return { members, links: [] };
+
+	const { rows: links } = await db.query(
+		ProjectQueries._getTeamMemberOtherLinks(),
+		[members.map((member) => member.id)]
+	);
+	return { members, links };
+};
 
 class ProjectService {
 	static async addProject(data) {
-		const client = await pool.connect();
+		const {
+			userId,
+			title,
+			description,
+			technologies,
+			role,
+			teamSize,
+			projectType,
+			teamMembers,
+			otherLinks,
+			repositoryLink,
+			liveDemoLink,
+			achievements,
+			duration,
+		} = data;
 
+		assertTeamSize(data);
+		const { startDate, endDate, isOngoing } = resolvePeriod(duration);
+
+		const client = await pool.connect();
 		try {
 			await client.query("BEGIN");
-
-			const {
-				userId,
-				title,
-				description,
-				technologies,
-				role,
-				teamSize,
-				projectType,
-				teamMembers,
-				otherLinks,
-				repositoryLink,
-				liveDemoLink,
-				achievements,
-				duration,
-			} = data;
 
 			const projectResult = await client.query(
 				ProjectQueries._insertProject(),
@@ -38,46 +143,21 @@ class ProjectService {
 					repositoryLink,
 					liveDemoLink,
 					achievements || [],
-					duration?.startDate || null,
-					duration?.endDate || null,
-					duration?.isOngoing || false,
+					startDate,
+					endDate,
+					isOngoing,
 				]
 			);
-
 			const project = projectResult.rows[0];
 
-			if (teamMembers && teamMembers.length > 0) {
-				for (const member of teamMembers) {
-					const memberResult = await client.query(
-						ProjectQueries._insertTeamMember(),
-						[
-							project.id,
-							member.name,
-							member.linkedinURL || null,
-							member.twitterURL || null,
-						]
-					);
-
-					const teamMember = memberResult.rows[0];
-
-					if (member.otherLinks && member.otherLinks.length > 0) {
-						for (const link of member.otherLinks) {
-							await client.query(
-								ProjectQueries._insertTeamMemberOtherLink(),
-								[
-									teamMember.id,
-									link.platform,
-									link.url,
-								]
-							);
-						}
-					}
-				}
-			}
+			const { members, links } = await insertTeamMembers(
+				client,
+				project.id,
+				teamMembers
+			);
 
 			await client.query("COMMIT");
-
-			return await this.getProjectById(project.id);
+			return formatProject(project, members, links);
 		} catch (error) {
 			await client.query("ROLLBACK");
 			throw error;
@@ -87,211 +167,58 @@ class ProjectService {
 	}
 
 	static async getProjectsByUser(userId) {
-		const client = await pool.connect();
+		const { rows: projects } = await pool.query(
+			ProjectQueries._getProjectsByUser(),
+			[userId]
+		);
+		if (projects.length === 0) return [];
 
-		try {
-			const projectsResult = await client.query(
-				ProjectQueries._getProjectsByUser(),
-				[userId]
-			);
-
-			const projects = projectsResult.rows;
-
-			if (projects.length === 0) {
-				return [];
-			}
-
-			for (const project of projects) {
-				const teamMembersResult = await client.query(
-					ProjectQueries._getTeamMembersByProject(),
-					[project.id]
-				);
-
-				const teamMembers = teamMembersResult.rows;
-
-				if (teamMembers.length > 0) {
-					const memberIds = teamMembers.map(
-						(member) => member.id
-					);
-
-					const otherLinksResult = await client.query(
-						ProjectQueries._getTeamMemberOtherLinks(),
-						[memberIds]
-					);
-
-					const otherLinksByMember = {};
-
-					otherLinksResult.rows.forEach((link) => {
-						if (!otherLinksByMember[link.teamMemberId]) {
-							otherLinksByMember[link.teamMemberId] = [];
-						}
-
-						otherLinksByMember[link.teamMemberId].push({
-							platform: link.platform,
-							url: link.url,
-						});
-					});
-
-					teamMembers.forEach((member) => {
-						member.otherLinks =
-							otherLinksByMember[member.id] || [];
-					});
-				}
-
-				project.teamMembers = teamMembers.map((member) => ({
-					name: member.name,
-					linkedinURL: member.linkedinURL,
-					twitterURL: member.twitterURL,
-					otherLinks: member.otherLinks || [],
-				}));
-
-				project.duration = {
-					startDate: project.startDate,
-					endDate: project.endDate,
-					isOngoing: project.isOngoing,
-				};
-
-				if (project.achievements) {
-					if (
-						Array.isArray(project.achievements) &&
-						project.achievements.length === 1 &&
-						typeof project.achievements[0] === "string" &&
-						project.achievements[0].startsWith("[") &&
-						project.achievements[0].endsWith("]")
-					) {
-						try {
-							project.achievements = JSON.parse(project.achievements[0]);
-						} catch (e) {
-							// fallback
-						}
-					}
-				} else {
-					project.achievements = [];
-				}
-
-				delete project.startDate;
-				delete project.endDate;
-				delete project.isOngoing;
-			}
-
-			return projects;
-		} finally {
-			client.release();
-		}
+		const { members, links } = await fetchTeamMembers(
+			pool,
+			projects.map((project) => project.id)
+		);
+		return projects.map((project) =>
+			formatProject(
+				project,
+				members.filter((member) => member.projectId === project.id),
+				links
+			)
+		);
 	}
 
-	static async getProjectById(projectId) {
-		const client = await pool.connect();
+	static async updateProject(projectId, userId, updates) {
+		const {
+			title,
+			description,
+			technologies,
+			role,
+			teamSize,
+			projectType,
+			teamMembers,
+			otherLinks,
+			repositoryLink,
+			liveDemoLink,
+			achievements,
+			duration,
+		} = updates;
 
-		try {
-			const projectResult = await client.query(
-				ProjectQueries._getProjectById(),
-				[projectId]
-			);
+		const existing = await pool.query(ProjectQueries._getProjectById(), [
+			projectId,
+			userId,
+		]);
+		if (existing.rows.length === 0) throw notFound("Project not found");
 
-			if (projectResult.rows.length === 0) {
-				return null;
-			}
-
-			const project = projectResult.rows[0];
-
-			const teamMembersResult = await client.query(
-				ProjectQueries._getTeamMembersByProject(),
-				[projectId]
-			);
-
-			const teamMembers = teamMembersResult.rows;
-
-			if (teamMembers.length > 0) {
-				const memberIds = teamMembers.map(
-					(member) => member.id
-				);
-
-				const otherLinksResult = await client.query(
-					ProjectQueries._getTeamMemberOtherLinks(),
-					[memberIds]
-				);
-
-				const otherLinksByMember = {};
-
-				otherLinksResult.rows.forEach((link) => {
-					if (!otherLinksByMember[link.teamMemberId]) {
-						otherLinksByMember[link.teamMemberId] = [];
-					}
-
-					otherLinksByMember[link.teamMemberId].push({
-						platform: link.platform,
-						url: link.url,
-					});
-				});
-
-				teamMembers.forEach((member) => {
-					member.otherLinks =
-						otherLinksByMember[member.id] || [];
-				});
-			}
-
-			project.teamMembers = teamMembers.map((member) => ({
-				name: member.name,
-				linkedinURL: member.linkedinURL,
-				twitterURL: member.twitterURL,
-				otherLinks: member.otherLinks || [],
-			}));
-
-			project.duration = {
-				startDate: project.startDate,
-				endDate: project.endDate,
-				isOngoing: project.isOngoing,
-			};
-
-			if (project.achievements) {
-				if (
-					Array.isArray(project.achievements) &&
-					project.achievements.length === 1 &&
-					typeof project.achievements[0] === "string" &&
-					project.achievements[0].startsWith("[") &&
-					project.achievements[0].endsWith("]")
-				) {
-					try {
-						project.achievements = JSON.parse(project.achievements[0]);
-					} catch (e) {
-						// fallback
-					}
-				}
-			} else {
-				project.achievements = [];
-			}
-
-			delete project.startDate;
-			delete project.endDate;
-			delete project.isOngoing;
-
-			return project;
-		} finally {
-			client.release();
+		if (teamSize !== undefined || projectType !== undefined) {
+			assertTeamSize(updates, existing.rows[0]);
 		}
-	}
+		const { startDate, endDate, isOngoing } = resolvePeriod(
+			duration,
+			existing.rows[0]
+		);
 
-	static async updateProject(projectId, updates) {
 		const client = await pool.connect();
-
 		try {
 			await client.query("BEGIN");
-
-			const {
-				title,
-				description,
-				technologies,
-				role,
-				teamSize,
-				projectType,
-				teamMembers,
-				otherLinks,
-				repositoryLink,
-				liveDemoLink,
-				achievements,
-				duration,
-			} = updates;
 
 			const projectResult = await client.query(
 				ProjectQueries._updateProject(),
@@ -308,61 +235,34 @@ class ProjectService {
 						: null,
 					repositoryLink ?? null,
 					liveDemoLink ?? null,
-					achievements !== undefined
-						? achievements
-						: null,
-					duration?.startDate ?? null,
-					duration?.endDate ?? null,
-					duration?.isOngoing ?? null,
+					achievements ?? null,
+					startDate,
+					endDate,
+					isOngoing,
+					userId,
 				]
 			);
-
 			if (projectResult.rows.length === 0) {
-				throw new Error("Project not found");
+				throw notFound("Project not found");
 			}
 
+			let team;
 			if (teamMembers !== undefined) {
 				await client.query(
 					ProjectQueries._deleteTeamMembersByProject(),
 					[projectId]
 				);
-
-				if (teamMembers && teamMembers.length > 0) {
-					for (const member of teamMembers) {
-						const memberResult = await client.query(
-							ProjectQueries._insertTeamMember(),
-							[
-								projectId,
-								member.name,
-								member.linkedinURL || null,
-								member.twitterURL || null,
-							]
-						);
-
-						const teamMember = memberResult.rows[0];
-
-						if (
-							member.otherLinks &&
-							member.otherLinks.length > 0
-						) {
-							for (const link of member.otherLinks) {
-								await client.query(
-									ProjectQueries._insertTeamMemberOtherLink(),
-									[
-										teamMember.id,
-										link.platform,
-										link.url,
-									]
-								);
-							}
-						}
-					}
-				}
+				team = await insertTeamMembers(client, projectId, teamMembers);
+			} else {
+				team = await fetchTeamMembers(client, [projectId]);
 			}
 
 			await client.query("COMMIT");
-
-			return await this.getProjectById(projectId);
+			return formatProject(
+				projectResult.rows[0],
+				team.members,
+				team.links
+			);
 		} catch (error) {
 			await client.query("ROLLBACK");
 			throw error;
@@ -371,23 +271,13 @@ class ProjectService {
 		}
 	}
 
-	static async deleteProject(projectId) {
-		const client = await pool.connect();
-
-		try {
-			const result = await client.query(
-				ProjectQueries._deleteProject(),
-				[projectId]
-			);
-
-			if (result.rows.length === 0) {
-				throw new Error("Project not found");
-			}
-
-			return result.rows[0];
-		} finally {
-			client.release();
-		}
+	static async deleteProject(projectId, userId) {
+		const result = await pool.query(ProjectQueries._deleteProject(), [
+			projectId,
+			userId,
+		]);
+		if (result.rows.length === 0) throw notFound("Project not found");
+		return result.rows[0];
 	}
 }
 

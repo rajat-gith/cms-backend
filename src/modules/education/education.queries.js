@@ -32,11 +32,8 @@ const _createEducationQuery = () => {
     ) VALUES (
         $1,                     -- course_name
         $2,                     -- institute
-        TO_DATE($3 || '-01', 'YYYY-MM-DD'),   -- start_date
-        CASE 
-        WHEN $4 = '' OR $5::boolean = true THEN NULL
-        ELSE TO_DATE($4 || '-01', 'YYYY-MM-DD')
-        END,                    -- end_date
+        $3,                     -- start_date
+        $4,                     -- end_date
         $5,                     -- is_ongoing
         $6,                     -- degree
         $7,                     -- skills (array)
@@ -62,9 +59,9 @@ const _updateEducationQuery = () => {
         UPDATE education 
         SET course_name = COALESCE($1, course_name),
             institute = COALESCE($2, institute),
-            start_date = COALESCE($3, start_date),
-            end_date = COALESCE($4, end_date),
-            is_ongoing = COALESCE($5, is_ongoing),
+            start_date = $3,
+            end_date = $4,
+            is_ongoing = $5,
             degree = COALESCE($6, degree),
             skills = COALESCE($7, skills),
             courseworks = COALESCE($8, courseworks),

@@ -1,5 +1,44 @@
 const pool = require("../../db/index");
 const extraQueries = require("./extra.queries");
+const { resolvePeriod, toDateOnly } = require("../../utils/validation");
+const { badRequest, notFound } = require("../../utils/httpError");
+
+const PROFICIENCY_LEVELS = ["Basic", "Conversational", "Fluent", "Native"];
+
+// Types that store start_date, end_date and is_ongoing, which the API exposes
+// as a nested `period`
+const PERIOD_TYPES = ["volunteering", "extracurricular"];
+
+// Columns a client may update. Column names go into the SQL text, so they must
+// come from this list and never straight from the request body.
+const UPDATABLE_COLUMNS = {
+	"award-honor": [
+		"title",
+		"issuer",
+		"date_received",
+		"description",
+		"certificate_link",
+		"category",
+		"location",
+	],
+	interest: ["title", "description", "category", "icon"],
+	language: ["name", "proficiency", "certification"],
+	volunteering: [
+		"role",
+		"organization",
+		"cause",
+		"description",
+		"location",
+		"website",
+	],
+	extracurricular: [
+		"title",
+		"organization",
+		"position",
+		"description",
+		"location",
+	],
+};
 
 const tableMap = {
 	"award-honor": "award_honors",
@@ -23,20 +62,27 @@ const getTable = (type) => {
 	return table;
 };
 
-const buildSetClause = (data) => {
-	const keys = Object.keys(data);
-	const setClause = keys.map((key, i) => `${key} = $${i + 3}`).join(", ");
-	return { setClause, values: Object.values(data) };
+const assertProficiency = (proficiency) => {
+	if (!proficiency) throw badRequest("Proficiency is required");
+	if (!PROFICIENCY_LEVELS.includes(proficiency)) {
+		throw badRequest(
+			`Proficiency must be one of: ${PROFICIENCY_LEVELS.join(", ")}`
+		);
+	}
 };
 
 const getCreateParams = (type, userId, data) => {
+	const period = PERIOD_TYPES.includes(type)
+		? resolvePeriod(data.period)
+		: null;
+
 	switch (type) {
 		case "award-honor":
 			return [
 				userId,
 				data.title,
 				data.issuer || null,
-				data.dateReceived || null,
+				toDateOnly(data.dateReceived, "Date received"),
 				data.description || null,
 				data.certificateLink || null,
 				data.category || null,
@@ -51,10 +97,11 @@ const getCreateParams = (type, userId, data) => {
 				data.icon || null,
 			];
 		case "language":
+			assertProficiency(data.proficiency);
 			return [
 				userId,
 				data.name,
-				data.proficiency || "Basic",
+				data.proficiency,
 				data.certification || null,
 			];
 		case "volunteering":
@@ -63,9 +110,9 @@ const getCreateParams = (type, userId, data) => {
 				data.role,
 				data.organization,
 				data.cause || null,
-				data.period?.startDate || null,
-				data.period?.endDate || null,
-				data.period?.isOngoing || false,
+				period.startDate,
+				period.endDate,
+				period.isOngoing,
 				data.description || null,
 				data.location || null,
 				data.website || null,
@@ -76,9 +123,9 @@ const getCreateParams = (type, userId, data) => {
 				data.title,
 				data.organization || null,
 				data.position || null,
-				data.period?.startDate || null,
-				data.period?.endDate || null,
-				data.period?.isOngoing || false,
+				period.startDate,
+				period.endDate,
+				period.isOngoing,
 				data.description || null,
 				data.location || null,
 			];
@@ -130,85 +177,104 @@ const toSnakeCase = (obj) => {
 	return result;
 };
 
+/** For reads: one odd stored value must not make the whole list fail. */
+const readDate = (value) => {
+	try {
+		return toDateOnly(value);
+	} catch (e) {
+		return value;
+	}
+};
+
+/** Shapes a row the way the dashboard expects it. */
+const formatRow = (type, row) => {
+	const item = toCamelCase(row);
+
+	if (type === "award-honor") {
+		return { ...item, dateReceived: readDate(item.dateReceived) };
+	}
+	if (PERIOD_TYPES.includes(type)) {
+		const { startDate, endDate, isOngoing, ...rest } = item;
+		return {
+			...rest,
+			period: {
+				startDate: readDate(startDate),
+				endDate: readDate(endDate),
+				isOngoing: Boolean(isOngoing),
+			},
+		};
+	}
+	return item;
+};
+
+/** Maps an update request to the columns and values to write. */
+const getUpdateFields = (type, data, existingRow) => {
+	const snakeData = toSnakeCase(data);
+	const fields = {};
+
+	for (const column of UPDATABLE_COLUMNS[type]) {
+		if (snakeData[column] !== undefined) fields[column] = snakeData[column];
+	}
+
+	if (type === "language" && fields.proficiency !== undefined) {
+		assertProficiency(fields.proficiency);
+	}
+	if (fields.date_received !== undefined) {
+		fields.date_received = toDateOnly(fields.date_received, "Date received");
+	}
+	if (PERIOD_TYPES.includes(type) && data.period) {
+		const period = resolvePeriod(data.period, toCamelCase(existingRow));
+		fields.start_date = period.startDate;
+		fields.end_date = period.endDate;
+		fields.is_ongoing = period.isOngoing;
+	}
+	return fields;
+};
+
 const ExtraService = {
 	async create(type, userId, data) {
-		const client = await pool.connect();
-		try {
-			await client.query("BEGIN");
-			const query = getCreateQuery(type);
-			const params = getCreateParams(type, userId, data);
-			const result = await client.query(query, params);
-			await client.query("COMMIT");
-			return result.rows[0];
-		} catch (err) {
-			await client.query("ROLLBACK");
-			throw err;
-		} finally {
-			client.release();
-		}
+		const result = await pool.query(
+			getCreateQuery(type),
+			getCreateParams(type, userId, data)
+		);
+		return formatRow(type, result.rows[0]);
 	},
 
 	async getAll(type, userId) {
-		const client = await pool.connect();
-		try {
-			const table = getTable(type);
-			const query = extraQueries._getAllFromTableByUser(table);
-			const result = await client.query(query, [userId]);
-			return result.rows;
-		} finally {
-			client.release();
-		}
+		const result = await pool.query(
+			extraQueries._getAllFromTableByUser(getTable(type)),
+			[userId]
+		);
+		return result.rows.map((row) => formatRow(type, row));
 	},
 
 	async update(type, _id, userId, data) {
-		const client = await pool.connect();
-		try {
-			await client.query("BEGIN");
-			const table = getTable(type);
-			const snakeData = toSnakeCase(data);
+		const table = getTable(type);
+		const existing = await pool.query(
+			extraQueries._getByIdAndUserFromTable(table),
+			[_id, userId]
+		);
+		if (existing.rows.length === 0) throw notFound("Record not found");
 
-			delete snakeData._id;
-			delete snakeData.user_id;
-			delete snakeData.created_at;
-			delete snakeData.updated_at;
+		const fields = getUpdateFields(type, data, existing.rows[0]);
+		const columns = Object.keys(fields);
+		if (columns.length === 0) throw badRequest("No valid fields to update");
 
-			const keys = Object.keys(snakeData);
-			if (keys.length === 0) throw new Error("No valid fields to update");
-
-			const query = extraQueries._updateByIdAndUserFromTable(table, keys);
-			const values = keys.map((k) => snakeData[k]);
-
-			const result = await client.query(query, [_id, userId, ...values]);
-			if (result.rows.length === 0)
-				throw new Error("Record not found or not authorized");
-
-			await client.query("COMMIT");
-			return toCamelCase(result.rows[0]);
-		} catch (err) {
-			await client.query("ROLLBACK");
-			throw err;
-		} finally {
-			client.release();
-		}
+		const result = await pool.query(
+			extraQueries._updateByIdAndUserFromTable(table, columns),
+			[_id, userId, ...Object.values(fields)]
+		);
+		if (result.rows.length === 0) throw notFound("Record not found");
+		return formatRow(type, result.rows[0]);
 	},
 
 	async remove(type, _id, userId) {
-		const client = await pool.connect();
-		try {
-			await client.query("BEGIN");
-			const table = getTable(type);
-			const query = extraQueries._deleteByIdAndUserFromTable(table);
-			const result = await client.query(query, [_id, userId]);
-			if (result.rows.length === 0)
-				throw new Error("Record not found or not authorized");
-			await client.query("COMMIT");
-			return toCamelCase(result.rows[0]);
-		} catch (err) {
-			await client.query("ROLLBACK");
-			throw err;
-		} finally {
-			client.release();
-		}
+		const result = await pool.query(
+			extraQueries._deleteByIdAndUserFromTable(getTable(type)),
+			[_id, userId]
+		);
+		if (result.rows.length === 0) throw notFound("Record not found");
+		return formatRow(type, result.rows[0]);
 	},
 };
 

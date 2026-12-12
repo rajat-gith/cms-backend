@@ -1,5 +1,5 @@
 const SkillService = require("./skill.service");
-const logger = require("../../utils/logger");
+const { sendError } = require("../../utils/httpError");
 
 const SkillController = {
 	async addSkill(req, res) {
@@ -11,16 +11,7 @@ const SkillController = {
 				data: skill,
 			});
 		} catch (error) {
-			logger.error("Skill", "Error adding skill", error);
-			if (error.message === "User not found") {
-				return res.status(404).json({
-					message: "User not found",
-				});
-			}
-			res.status(500).json({
-				message: "Failed to add skill",
-				error: error.message,
-			});
+			sendError(res, error, "Skill", "Failed to add skill");
 		}
 	},
 
@@ -32,11 +23,7 @@ const SkillController = {
 				data: skills,
 			});
 		} catch (error) {
-			logger.error("Skill", "Error fetching skills", error);
-			res.status(500).json({
-				message: "Failed to fetch skills",
-				error: error.message,
-			});
+			sendError(res, error, "Skill", "Failed to fetch skills");
 		}
 	},
 
@@ -56,11 +43,7 @@ const SkillController = {
 				data: skill,
 			});
 		} catch (error) {
-			logger.error("Skill", "Error fetching skill", error);
-			res.status(500).json({
-				message: "Failed to fetch skill",
-				error: error.message,
-			});
+			sendError(res, error, "Skill", "Failed to fetch skill");
 		}
 	},
 
@@ -76,16 +59,7 @@ const SkillController = {
 				data: updated,
 			});
 		} catch (error) {
-			logger.error("Skill", "Error updating skill", error);
-			if (error.message === "Skill not found or access denied") {
-				return res.status(404).json({
-					message: "Skill not found or access denied",
-				});
-			}
-			res.status(500).json({
-				message: "Failed to update skill",
-				error: error.message,
-			});
+			sendError(res, error, "Skill", "Failed to update skill");
 		}
 	},
 
@@ -96,16 +70,7 @@ const SkillController = {
 				message: "Skill deleted successfully",
 			});
 		} catch (error) {
-			logger.error("Skill", "Error deleting skill", error);
-			if (error.message === "Skill not found or access denied") {
-				return res.status(404).json({
-					message: "Skill not found or access denied",
-				});
-			}
-			res.status(500).json({
-				message: "Failed to delete skill",
-				error: error.message,
-			});
+			sendError(res, error, "Skill", "Failed to delete skill");
 		}
 	},
 };

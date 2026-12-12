@@ -1,5 +1,5 @@
 const CertificationService = require("./certification.service");
-const logger = require("../../utils/logger");
+const { sendError } = require("../../utils/httpError");
 
 const CertificationController = {
 	async add(req, res) {
@@ -14,11 +14,7 @@ const CertificationController = {
 				data: cert,
 			});
 		} catch (err) {
-			logger.error("Certification", "Error adding certification", err);
-			res.status(500).json({
-				message: "Failed to add certification",
-				error: err.message,
-			});
+			sendError(res, err, "Certification", "Failed to add certification");
 		}
 	},
 
@@ -32,11 +28,7 @@ const CertificationController = {
 				data: certs,
 			});
 		} catch (err) {
-			logger.error("Certification", "Error fetching certifications", err);
-			res.status(500).json({
-				message: "Failed to fetch certifications",
-				error: err.message,
-			});
+			sendError(res, err, "Certification", "Failed to fetch certifications");
 		}
 	},
 
@@ -58,7 +50,8 @@ const CertificationController = {
 
 			const updated = await CertificationService.updateCertification(
 				req.params._id,
-				req.body
+				req.body,
+				existingCert
 			);
 
 			res.json({
@@ -66,11 +59,7 @@ const CertificationController = {
 				data: updated,
 			});
 		} catch (err) {
-			logger.error("Certification", "Error updating certification", err);
-			res.status(500).json({
-				message: "Failed to update certification",
-				error: err.message,
-			});
+			sendError(res, err, "Certification", "Failed to update certification");
 		}
 	},
 
@@ -93,11 +82,7 @@ const CertificationController = {
 			await CertificationService.deleteCertification(req.params._id);
 			res.json({ message: "Certification deleted successfully" });
 		} catch (err) {
-			logger.error("Certification", "Error deleting certification", err);
-			res.status(500).json({
-				message: "Failed to delete certification",
-				error: err.message,
-			});
+			sendError(res, err, "Certification", "Failed to delete certification");
 		}
 	},
 
@@ -119,11 +104,7 @@ const CertificationController = {
 				data: cert,
 			});
 		} catch (err) {
-			logger.error("Certification", "Error fetching certification", err);
-			res.status(500).json({
-				message: "Error fetching certification",
-				error: err.message,
-			});
+			sendError(res, err, "Certification", "Error fetching certification");
 		}
 	},
 
@@ -137,11 +118,7 @@ const CertificationController = {
 				data: certs,
 			});
 		} catch (err) {
-			logger.error("Certification", "Error fetching expired certifications", err);
-			res.status(500).json({
-				message: "Failed to fetch expired certifications",
-				error: err.message,
-			});
+			sendError(res, err, "Certification", "Failed to fetch expired certifications");
 		}
 	},
 
@@ -155,11 +132,7 @@ const CertificationController = {
 				data: certs,
 			});
 		} catch (err) {
-			logger.error("Certification", "Error fetching active certifications", err);
-			res.status(500).json({
-				message: "Failed to fetch active certifications",
-				error: err.message,
-			});
+			sendError(res, err, "Certification", "Failed to fetch active certifications");
 		}
 	},
 
@@ -176,11 +149,7 @@ const CertificationController = {
 				data: certs,
 			});
 		} catch (err) {
-			logger.error("Certification", "Error fetching certifications by category", err);
-			res.status(500).json({
-				message: "Failed to fetch certifications by category",
-				error: err.message,
-			});
+			sendError(res, err, "Certification", "Failed to fetch certifications by category");
 		}
 	},
 
@@ -202,11 +171,7 @@ const CertificationController = {
 				data: certs,
 			});
 		} catch (err) {
-			logger.error("Certification", "Error searching certifications", err);
-			res.status(500).json({
-				message: "Failed to search certifications",
-				error: err.message,
-			});
+			sendError(res, err, "Certification", "Failed to search certifications");
 		}
 	},
 };

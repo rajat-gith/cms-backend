@@ -23,13 +23,13 @@ const _updateExperienceQuery = () => {
             company = COALESCE($2, company),
             location = COALESCE($3, location),
             employment_type = COALESCE($4, employment_type),
-            start_date = COALESCE($5, start_date),
-            end_date = COALESCE($6, end_date),
-            ongoing = COALESCE($7, ongoing),
+            start_date = $5,
+            end_date = $6,
+            ongoing = $7,
             description = COALESCE($8, description),
             technologies_used = COALESCE($9, technologies_used),
             updated_at = CURRENT_TIMESTAMP
-        WHERE _id = $10
+        WHERE _id = $10 AND user_id = $11
         RETURNING *
     `;
 };
@@ -37,7 +37,7 @@ const _updateExperienceQuery = () => {
 const _deleteExperienceQuery = () => {
 	return `
         DELETE FROM experience 
-        WHERE _id = $1
+        WHERE _id = $1 AND user_id = $2
         RETURNING *
     `;
 };
@@ -45,7 +45,7 @@ const _deleteExperienceQuery = () => {
 const _getExperienceByIdQuery = () => {
 	return `
         SELECT * FROM experience 
-        WHERE _id = $1
+        WHERE _id = $1 AND user_id = $2
     `;
 };
 

@@ -13,7 +13,9 @@ router.get(
 	PublicController.getEntityData
 );
 
-router.get("/", (req, res) => {
+// Behind the API key check like every other public path, so a request without
+// credentials always gets a 401
+router.get("/", apiKeyAuthFromQuery, (req, res) => {
 	res.status(400).json({
 		message: "Missing entity. Use /public/:entity or /public/:module/:entity",
 	});

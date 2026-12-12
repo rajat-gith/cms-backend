@@ -1,3 +1,7 @@
+// pg returns date columns as local midnight, so on a server ahead of UTC (such
+// as a laptop in India) every date would be sent out as the day before.
+process.env.TZ = "UTC";
+
 require("dotenv").config();
 
 module.exports = {

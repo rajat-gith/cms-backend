@@ -1,3 +1,14 @@
+// Placeholders for a multi-row VALUES list, e.g. "($1, $2), ($3, $4)"
+const valueRows = (rowCount, colCount, wrap, firstParam = 1) =>
+	Array.from({ length: rowCount }, (_, row) =>
+		wrap(
+			Array.from(
+				{ length: colCount },
+				(_, col) => `$${firstParam + row * colCount + col}`
+			).join(", ")
+		)
+	).join(", ");
+
 const _insertProject = () => `
 	INSERT INTO projects (
 		user_id,
@@ -84,6 +95,7 @@ const _getProjectById = () => `
 		p.updated_at AS "updatedAt"
 	FROM projects p
 	WHERE p._id = $1
+	AND p.user_id = $2
 `;
 
 const _updateProject = () => `
@@ -99,11 +111,12 @@ const _updateProject = () => `
 		repository_link = COALESCE($9, repository_link),
 		live_demo_link = COALESCE($10, live_demo_link),
 		achievements = COALESCE($11, achievements),
-		start_date = COALESCE($12, start_date),
-		end_date = COALESCE($13, end_date),
-		is_ongoing = COALESCE($14, is_ongoing),
+		start_date = $12,
+		end_date = $13,
+		is_ongoing = $14,
 		updated_at = CURRENT_TIMESTAMP
 	WHERE _id = $1
+	AND user_id = $15
 	RETURNING
 		_id AS id,
 		user_id AS "userId",
@@ -127,17 +140,20 @@ const _updateProject = () => `
 const _deleteProject = () => `
 	DELETE FROM projects
 	WHERE _id = $1
+	AND user_id = $2
 	RETURNING _id AS id
 `;
 
-const _insertTeamMember = () => `
+// Params: project id, then name, linkedin url and twitter url per member.
+// One statement for all members, to save a round trip for each.
+const _insertTeamMembers = (count) => `
 	INSERT INTO team_members (
 		project_id,
 		name,
 		linkedin_url,
 		twitter_url
 	)
-	VALUES ($1, $2, $3, $4)
+	VALUES ${valueRows(count, 3, (cols) => `($1, ${cols})`, 2)}
 	RETURNING
 		_id AS id,
 		project_id AS "projectId",
@@ -179,13 +195,14 @@ const _deleteTeamMembersByProject = () => `
 	RETURNING _id AS id
 `;
 
-const _insertTeamMemberOtherLink = () => `
+// Params: team member id, platform and url per link.
+const _insertTeamMemberOtherLinks = (count) => `
 	INSERT INTO team_member_other_links (
 		team_member_id,
 		platform,
 		url
 	)
-	VALUES ($1, $2, $3)
+	VALUES ${valueRows(count, 3, (cols) => `(${cols})`)}
 	RETURNING
 		_id AS id,
 		team_member_id AS "teamMemberId",
@@ -401,11 +418,11 @@ module.exports = {
     _getProjectById,
     _updateProject,
     _deleteProject,
-    _insertTeamMember,
+    _insertTeamMembers,
     _getTeamMembersByProject,
     _getTeamMembersByProjects,
     _deleteTeamMembersByProject,
-    _insertTeamMemberOtherLink,
+    _insertTeamMemberOtherLinks,
     _getTeamMemberOtherLinks,
     _deleteTeamMemberOtherLinksByMember,
     _checkProjectExists,

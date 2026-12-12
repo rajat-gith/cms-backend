@@ -57,7 +57,7 @@ const _deleteByIdAndUserFromTable = (table) => `
 
 const _updateByIdAndUserFromTable = (table, columns) => {
 	const setClause = columns
-		.map((col, idx) => `${col} = COALESCE($${idx + 3}, ${col})`)
+		.map((col, idx) => `${col} = $${idx + 3}`)
 		.join(", ");
 	return `
         UPDATE ${table}

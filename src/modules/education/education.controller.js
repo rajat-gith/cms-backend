@@ -1,5 +1,5 @@
 const EducationService = require("./education.service");
-const logger = require("../../utils/logger");
+const { sendError } = require("../../utils/httpError");
 
 class EducationController {
 	static async addEducation(req, res) {
@@ -11,11 +11,7 @@ class EducationController {
 				data: edu,
 			});
 		} catch (err) {
-			logger.error("Education", "Error creating education", err);
-			res.status(500).json({
-				message: "Failed to create education",
-				error: err.message,
-			});
+			sendError(res, err, "Education", "Failed to create education");
 		}
 	}
 
@@ -26,11 +22,7 @@ class EducationController {
 			);
 			res.status(200).json({ data: eduList });
 		} catch (err) {
-			logger.error("Education", "Error fetching education", err);
-			res.status(500).json({
-				message: "Failed to get education",
-				error: err.message,
-			});
+			sendError(res, err, "Education", "Failed to get education");
 		}
 	}
 
@@ -41,29 +33,20 @@ class EducationController {
 				req.user._id,
 				req.body
 			);
-			if (!edu)
-				return res
-					.status(404)
-					.json({ message: "Education not found or not authorized" });
 			res.status(200).json(edu);
 		} catch (err) {
-			logger.error("Education", "Error updating education", err);
-			res.status(500).json({
-				message: "Failed to update education",
-				error: err.message,
-			});
+			sendError(res, err, "Education", "Failed to update education");
 		}
 	}
 	static async deleteEducation(req, res) {
 		try {
-			await EducationService.deleteEducation(req.params._id);
+			await EducationService.deleteEducation(
+				req.params._id,
+				req.user._id
+			);
 			res.json({ message: "Deleted successfully" });
 		} catch (err) {
-			logger.error("Education", "Error deleting education", err);
-			res.status(500).json({
-				message: "Failed to delete education",
-				error: err.message,
-			});
+			sendError(res, err, "Education", "Failed to delete education");
 		}
 	}
 }
