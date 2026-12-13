@@ -66,6 +66,7 @@ const ApiCredentialController = {
 				isActive: cred.is_active,
 				createdAt: cred.created_at,
 				updatedAt: cred.updated_at,
+				lastUsedAt: cred.last_used_at ?? null,
 			}));
 
 			res.json({ credentials: response });

@@ -1,6 +1,5 @@
 const _getCredentialsByUser = () => `
-  SELECT _id, api_key, user_id, is_active, created_at, updated_at
-  FROM api_credentials
+  SELECT * FROM api_credentials
   WHERE user_id = $1
 `;
 
