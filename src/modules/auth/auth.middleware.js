@@ -19,8 +19,17 @@ const validateAuthenticationToken = async (req, res, next) => {
 			.json({ message: "Authentication token required." });
 	}
 
+	let decoded;
 	try {
-		const decoded = jwt.verify(token, config.jwt.secret);
+		decoded = jwt.verify(token, config.jwt.secret);
+	} catch (err) {
+		logger.warn("Auth", `JWT verification failed: ${err.message}`);
+		return res.status(403).json({ message: "Invalid or expired token." });
+	}
+
+	// A failure here says nothing about the token, so it must not be reported
+	// as an expired one: the frontend logs the user out on that message.
+	try {
 		const user = await UserService.findUserById(decoded.userId);
 
 		if (!user) {
@@ -31,8 +40,8 @@ const validateAuthenticationToken = async (req, res, next) => {
 		req.user = user;
 		next();
 	} catch (err) {
-		logger.warn("Auth", `JWT verification failed: ${err.message}`);
-		return res.status(403).json({ message: "Invalid or expired token." });
+		logger.error("Auth", "Failed to load the signed-in user", err);
+		return res.status(500).json({ message: "Internal server error" });
 	}
 };
 
